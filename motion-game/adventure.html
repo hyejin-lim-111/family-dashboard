@@ -1,0 +1,1789 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>다인이의 모험</title>
+  <style>
+    :root {
+      --ink: #0f172a;
+      --muted: #475569;
+      --accent: #f97316;
+      --accent-dark: #c2410c;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bot: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", sans-serif;
+      color: var(--ink);
+    }
+
+    .app {
+      position: relative;
+      width: 100%;
+      height: 100dvh;
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      background: #38bdf8;
+      overflow: hidden;
+    }
+
+    /* 상단 게임 영역 */
+    .stage-wrap {
+      position: relative;
+      flex: 1 1 68%;
+      min-height: 0;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* HUD */
+    .hud {
+      position: absolute;
+      top: calc(8px + var(--safe-top));
+      left: 10px;
+      right: 10px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 6px;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .hud-left, .hud-center, .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .hud-actions {
+      position: absolute;
+      top: calc(48px + var(--safe-top));
+      right: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 6;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.14);
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .pill.hearts {
+      font-size: 14px;
+      letter-spacing: 1px;
+    }
+
+    .pill.stage-badge {
+      background: rgba(255, 251, 235, 0.92);
+      color: #b45309;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.16);
+      font-size: 18px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    /* 액션 피드백 토스트 */
+    .action-toast {
+      position: absolute;
+      top: calc(52px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%) scale(0.9);
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.78);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 800;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.12s ease, transform 0.12s ease;
+      z-index: 6;
+      white-space: nowrap;
+    }
+
+    .action-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) scale(1);
+    }
+
+    .countdown {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 8;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+
+    .countdown.show { opacity: 1; }
+
+    .countdown .num {
+      font-size: 84px;
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 6px 0 #ea580c, 0 12px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .countdown .hint {
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.78);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    /* 오버레이 */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.42);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 10;
+    }
+
+    .overlay.hidden { display: none; }
+
+    .panel {
+      width: 100%;
+      max-width: 420px;
+      max-height: 100%;
+      overflow-y: auto;
+      background: rgba(255, 255, 255, 0.96);
+      border-radius: 24px;
+      padding: 18px 18px 16px;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.28);
+    }
+
+    .panel h1 {
+      margin: 0;
+      font-size: 26px;
+      font-weight: 900;
+      color: #0f172a;
+    }
+
+    .panel .sub {
+      margin: 6px 0 12px;
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .guide-item {
+      background: #fff7ed;
+      border: 1.5px solid #fed7aa;
+      border-radius: 12px;
+      padding: 7px 4px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #9a3412;
+      line-height: 1.3;
+    }
+
+    .guide-item .emoji {
+      display: block;
+      font-size: 19px;
+      margin-bottom: 2px;
+    }
+
+    .opt-box {
+      margin-bottom: 12px;
+      text-align: left;
+    }
+
+    .opt-box label {
+      display: block;
+      font-size: 12px;
+      font-weight: 800;
+      color: #475569;
+      margin-bottom: 5px;
+      text-align: center;
+    }
+
+    .seg {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .seg button {
+      border: 2px solid #e2e8f0;
+      background: #f8fafc;
+      color: #334155;
+      border-radius: 12px;
+      padding: 8px 4px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .seg button.active {
+      border-color: #f97316;
+      background: #ffedd5;
+      color: #c2410c;
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 13px 16px;
+      border: none;
+      border-radius: 15px;
+      background: linear-gradient(135deg, #fb923c, #ea580c);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 900;
+      box-shadow: 0 4px 0 var(--accent-dark);
+      cursor: pointer;
+    }
+
+    .primary-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 var(--accent-dark);
+    }
+
+    .ghost-btn {
+      display: block;
+      width: 100%;
+      margin-top: 8px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1.5px solid #cbd5e1;
+      background: #fff;
+      color: #334155;
+      font-size: 13.5px;
+      font-weight: 800;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .best-line {
+      margin: 4px 0 12px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #0f766e;
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .stat {
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 10px 6px;
+    }
+
+    .stat .num {
+      font-size: 20px;
+      font-weight: 900;
+      color: #c2410c;
+    }
+
+    .stat .lbl {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #64748b;
+      margin-top: 2px;
+    }
+
+    /* 하단 카메라 & 컨트롤 영역 */
+    .cam-wrap {
+      position: relative;
+      flex: 0 0 32%;
+      min-height: 150px;
+      background: #0f172a;
+      border-top: 3px solid rgba(255, 255, 255, 0.35);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #camVideo {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+      opacity: 0.92;
+    }
+
+    #camOverlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .cam-zones {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .cam-zone {
+      border-right: 1.5px dashed rgba(255, 255, 255, 0.38);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: calc(6px + var(--safe-bot));
+      color: rgba(255, 255, 255, 0.8);
+      font-size: 11px;
+      font-weight: 800;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+      transition: background 0.1s ease;
+    }
+
+    .cam-zone:last-child { border-right: none; }
+    .cam-zone.active { background: rgba(251, 146, 60, 0.25); }
+
+    .cam-top-bar {
+      position: absolute;
+      top: 6px;
+      left: 8px;
+      right: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .cam-badge {
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.68);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .cam-off {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 14px calc(10px + var(--safe-bot));
+      background: linear-gradient(135deg, #1e293b, #0f172a);
+      color: #e2e8f0;
+      z-index: 3;
+    }
+
+    .cam-off.hidden { display: none; }
+
+    .touch-pad {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr 1fr;
+      gap: 8px;
+      width: 100%;
+      max-width: 440px;
+    }
+
+    .pad-btn {
+      padding: 14px 6px;
+      border-radius: 16px;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .pad-btn:active {
+      background: rgba(251, 146, 60, 0.75);
+      transform: scale(0.96);
+    }
+
+    .cam-note {
+      font-size: 11.5px;
+      color: #94a3b8;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    /* 카메라 켜졌을 때도 비상 터치 버튼 (투명) */
+    .cam-touch-hint {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      z-index: 5;
+      opacity: 0;
+    }
+
+    .cam-touch-hint button {
+      flex: 1;
+      border: none;
+      background: transparent;
+    }
+
+    .cam-off:not(.hidden) ~ .cam-touch-hint { display: none; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="stage-wrap">
+      <canvas id="gameCanvas"></canvas>
+
+      <div class="hud">
+        <div class="hud-left">
+          <div class="pill">⭐ <span id="scoreText">0</span></div>
+          <div class="pill">📏 <span id="distText">0</span>m</div>
+          <div class="pill">🪙 <span id="coinText">0</span></div>
+        </div>
+        <div class="hud-right">
+          <div class="pill stage-badge" id="stageText">🌲 숲속 길</div>
+          <div class="pill hearts" id="heartsText">❤️❤️❤️</div>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <a class="icon-btn" href="./index.html" title="게임 메뉴" aria-label="게임 메뉴">🏠</a>
+        <button class="icon-btn" id="soundBtn" title="소리 켜기/끄기" aria-label="소리 켜기/끄기">🔊</button>
+        <button class="icon-btn" id="stopBtn" title="처음으로" aria-label="처음으로" style="display:none;">↺</button>
+      </div>
+
+      <div class="action-toast" id="actionToast">점프!</div>
+
+      <div class="countdown" id="countdown">
+        <div class="num" id="countdownNum">3</div>
+        <div class="hint" id="countdownHint">가운데 서서 준비해요!</div>
+      </div>
+
+      <!-- 시작 화면 -->
+      <div class="overlay" id="startOverlay">
+        <div class="panel">
+          <h1>🏃‍♀️ 다인이의 모험</h1>
+          <p class="sub">몸을 왼쪽·가운데·오른쪽으로 옮기고,<br>손을 들거나 폴짝 뛰며 <b>별코인</b>을 모아요!</p>
+
+          <div class="guide-grid">
+            <div class="guide-item"><span class="emoji">🪵</span>통나무<br><b>⬆ 점프!</b></div>
+            <div class="guide-item"><span class="emoji">🌿</span>덩굴 아치<br><b>⬇ 숙이기!</b></div>
+            <div class="guide-item"><span class="emoji">🪨</span>바위 기둥<br><b>⬅➡ 피하기!</b></div>
+          </div>
+
+          <div class="opt-box">
+            <label>달리기 속도</label>
+            <div class="seg" id="diffSeg">
+              <button data-val="easy" class="active">🐣 쉬움</button>
+              <button data-val="normal">🐰 보통</button>
+              <button data-val="fast">🚀 신남</button>
+            </div>
+          </div>
+
+          <p class="best-line" id="startBestLine">최고 기록: 아직 없음</p>
+
+          <button class="primary-btn" id="startCamBtn">카메라 켜고 출발하기</button>
+          <button class="ghost-btn" id="startTouchBtn">카메라 없이 터치·키보드로 하기</button>
+          <a class="ghost-btn" href="./index.html">🏠 게임 메뉴로 돌아가기</a>
+        </div>
+      </div>
+
+      <!-- 결과 화면 -->
+      <div class="overlay hidden" id="endOverlay">
+        <div class="panel">
+          <h1 id="endTitle">🎉 멋진 모험이었어요!</h1>
+          <p class="best-line" id="endBestLine">최고 기록: 0점</p>
+
+          <div class="result-grid">
+            <div class="stat">
+              <div class="num" id="resScore">0</div>
+              <div class="lbl">점수</div>
+            </div>
+            <div class="stat">
+              <div class="num" id="resDist">0m</div>
+              <div class="lbl">달린 거리</div>
+            </div>
+            <div class="stat">
+              <div class="num" id="resCoin">0</div>
+              <div class="lbl">별코인</div>
+            </div>
+          </div>
+
+          <button class="primary-btn" id="retryBtn">다시 출발하기!</button>
+          <button class="ghost-btn" id="backStartBtn">속도 다시 고르기</button>
+          <a class="ghost-btn" href="./index.html">🏠 게임 메뉴로 돌아가기</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 하단 카메라 & 컨트롤 영역 -->
+    <div class="cam-wrap">
+      <video id="camVideo" autoplay playsinline muted></video>
+      <canvas id="camOverlay"></canvas>
+
+      <div class="cam-zones" id="camZones">
+        <div class="cam-zone" id="zone0">⬅ 왼쪽</div>
+        <div class="cam-zone active" id="zone1">● 가운데</div>
+        <div class="cam-zone" id="zone2">오른쪽 ➡</div>
+      </div>
+
+      <div class="cam-top-bar">
+        <span class="cam-badge" id="camStatus">카메라 준비 중</span>
+        <span class="cam-badge">🔒 기기 안에서만 처리</span>
+      </div>
+
+      <div class="cam-off" id="camOff">
+        <div class="touch-pad">
+          <button class="pad-btn" id="btnLeft">⬅ 왼쪽</button>
+          <button class="pad-btn" id="btnJump">⬆ 점프</button>
+          <button class="pad-btn" id="btnDuck">⬇ 숙이기</button>
+          <button class="pad-btn" id="btnRight">오른쪽 ➡</button>
+        </div>
+        <div class="cam-note">화면을 위/아래/좌/우로 밀거나(스와이프) 키보드 방향키로도 움직일 수 있어요</div>
+      </div>
+
+      <!-- 카메라 모드일 때 급할 때 탭할 수 있는 투명 영역 -->
+      <div class="cam-touch-hint" aria-hidden="true">
+        <button id="tapLeft"></button>
+        <button id="tapCenter"></button>
+        <button id="tapRight"></button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const camVideo = document.getElementById('camVideo');
+      const camOverlay = document.getElementById('camOverlay');
+      const camCtx = camOverlay.getContext('2d');
+
+      // DOM
+      const scoreText = document.getElementById('scoreText');
+      const distText = document.getElementById('distText');
+      const coinText = document.getElementById('coinText');
+      const stageText = document.getElementById('stageText');
+      const heartsText = document.getElementById('heartsText');
+      const actionToast = document.getElementById('actionToast');
+      const countdownEl = document.getElementById('countdown');
+      const countdownNum = document.getElementById('countdownNum');
+      const countdownHint = document.getElementById('countdownHint');
+      const startOverlay = document.getElementById('startOverlay');
+      const endOverlay = document.getElementById('endOverlay');
+      const soundBtn = document.getElementById('soundBtn');
+      const stopBtn = document.getElementById('stopBtn');
+      const camOff = document.getElementById('camOff');
+      const camStatus = document.getElementById('camStatus');
+      const startBestLine = document.getElementById('startBestLine');
+      const endBestLine = document.getElementById('endBestLine');
+      const endTitle = document.getElementById('endTitle');
+      const resScore = document.getElementById('resScore');
+      const resDist = document.getElementById('resDist');
+      const resCoin = document.getElementById('resCoin');
+      const zoneEls = [
+        document.getElementById('zone0'),
+        document.getElementById('zone1'),
+        document.getElementById('zone2'),
+      ];
+
+      // 오디오
+      let audioCtx = null;
+      let soundOn = true;
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      }
+      function tone(freq, dur, type = 'sine', vol = 0.12, endFreq = null) {
+        if (!soundOn || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + dur);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      }
+      function sfxJump() { tone(320, 0.16, 'triangle', 0.14, 680); }
+      function sfxDuck() { tone(300, 0.14, 'sine', 0.12, 130); }
+      function sfxCoin() { tone(880, 0.08, 'sine', 0.11, 1320); setTimeout(() => tone(1320, 0.1, 'sine', 0.09), 50); }
+      function sfxLane() { tone(440, 0.06, 'triangle', 0.06, 520); }
+      function sfxHit() { tone(190, 0.28, 'sawtooth', 0.14, 70); }
+      function sfxBoost() {
+        [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.12, 'triangle', 0.11), i * 65));
+      }
+      function sfxOver() {
+        [440, 392, 349, 294].forEach((f, i) => setTimeout(() => tone(f, 0.18, 'triangle', 0.12), i * 110));
+      }
+
+      // 설정 & 최고 기록
+      const BEST_KEY = 'daini_adventure_best_v1';
+      let bestData = { score: 0, dist: 0 };
+      try {
+        const saved = JSON.parse(localStorage.getItem(BEST_KEY) || 'null');
+        if (saved) bestData = saved;
+      } catch (e) {}
+      function updateBestText() {
+        const txt = bestData.score > 0
+          ? `최고 기록: ${bestData.score.toLocaleString()}점 (${bestData.dist || 0}m)`
+          : '최고 기록: 아직 없음';
+        startBestLine.textContent = txt;
+      }
+      updateBestText();
+
+      const DIFF_CFG = {
+        easy:   { baseSpeed: 0.42, maxSpeed: 0.82, spawnGap: 1.55, label: '쉬움' },
+        normal: { baseSpeed: 0.56, maxSpeed: 1.05, spawnGap: 1.25, label: '보통' },
+        fast:   { baseSpeed: 0.70, maxSpeed: 1.28, spawnGap: 1.02, label: '신남' },
+      };
+      let diff = 'easy';
+      document.querySelectorAll('#diffSeg button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          diff = btn.dataset.val;
+          document.querySelectorAll('#diffSeg button').forEach(b => b.classList.toggle('active', b === btn));
+        });
+      });
+
+      // 게임 상태
+      let state = 'menu'; // menu | countdown | playing | over
+      let useCam = false;
+      let camStream = null;
+      let wakeLock = null;
+      let width = 360, height = 500, dpr = 1;
+
+      let score = 0;
+      let dist = 0;
+      let coins = 0;
+      let hearts = 3;
+      let speed = 0.45;
+      let elapsed = 0;
+      let roadScroll = 0;
+
+      // 플레이어
+      let targetLane = 1; // 0 left, 1 center, 2 right
+      let playerX = 1;    // smooth lane [0..2]
+      let jumpY = 0;      // [0..1+]
+      let jumpVel = 0;
+      let duckTimer = 0;
+      let invulnTimer = 0;
+      let boostTimer = 0;
+      let runCycle = 0;
+      let wobble = 0;
+
+      // 엔티티: z in [0 (far horizon) .. 1 (player)]
+      let objects = [];
+      let particles = [];
+      let floatTexts = [];
+      let spawnCooldown = 1.0;
+      let decorItems = [];
+      let toastTimer = 0;
+
+      function resize() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = rect.width || 360;
+        height = rect.height || 480;
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const cRect = camOverlay.parentElement.getBoundingClientRect();
+        camOverlay.width = Math.round((cRect.width || 360) * dpr);
+        camOverlay.height = Math.round((cRect.height || 160) * dpr);
+        camCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      // 배경 장식 초기화
+      function initDecor() {
+        decorItems = [];
+        for (let i = 0; i < 16; i++) {
+          decorItems.push({
+            side: i % 2 === 0 ? -1 : 1,
+            z: i / 16,
+            kind: Math.random() < 0.72 ? 'tree' : 'flag',
+            hue: Math.random(),
+          });
+        }
+      }
+      initDecor();
+
+      // 테마 (거리에 따라 자연스럽게 변함)
+      function getTheme(d) {
+        const phase = Math.floor(d / 180) % 3;
+        if (phase === 0) {
+          return {
+            name: '🌲 숲속 길',
+            skyTop: '#38bdf8', skyBot: '#e0f2fe',
+            hill: '#4ade80', grass: '#86efac',
+            road: '#fde68a', roadEdge: '#f59e0b', laneLine: '#fffbeb',
+          };
+        }
+        if (phase === 1) {
+          return {
+            name: '🌈 무지개 다리',
+            skyTop: '#60a5fa', skyBot: '#fce7f3',
+            hill: '#a78bfa', grass: '#f9a8d4',
+            road: '#f8fafc', roadEdge: '#ec4899', laneLine: '#fde047',
+          };
+        }
+        return {
+          name: '☁️ 구름 신전',
+          skyTop: '#f59e0b', skyBot: '#fef3c7',
+          hill: '#fdba74', grass: '#fed7aa',
+          road: '#e0f2fe', roadEdge: '#0284c7', laneLine: '#ffffff',
+        };
+      }
+
+      // 토스트 & HUD
+      function showToast(msg) {
+        actionToast.textContent = msg;
+        actionToast.classList.add('show');
+        toastTimer = 0.65;
+      }
+
+      function updateHUD() {
+        scoreText.textContent = Math.floor(score).toLocaleString();
+        distText.textContent = Math.floor(dist);
+        coinText.textContent = coins;
+        stageText.textContent = getTheme(dist).name;
+        heartsText.textContent = '❤️'.repeat(Math.max(0, hearts)) + '🤍'.repeat(Math.max(0, 3 - hearts));
+        zoneEls.forEach((el, idx) => el.classList.toggle('active', idx === targetLane));
+      }
+
+      // 플레이어 조작
+      function setLane(lane) {
+        if (state !== 'playing') return;
+        const clamped = Math.max(0, Math.min(2, lane));
+        if (clamped !== targetLane) {
+          targetLane = clamped;
+          sfxLane();
+          showToast(clamped === 0 ? '⬅ 왼쪽!' : clamped === 2 ? '오른쪽! ➡' : '● 가운데!');
+          updateHUD();
+        }
+      }
+      function moveLane(delta) { setLane(targetLane + delta); }
+
+      function doJump() {
+        if (state !== 'playing') return;
+        if (jumpY <= 0.02) {
+          jumpVel = 2.65;
+          duckTimer = 0;
+          sfxJump();
+          showToast('⬆ 폴짝 점프!');
+          burst(getPlayerScreenX(), getGroundY(), '#fde047', 8);
+        }
+      }
+
+      function doDuck() {
+        if (state !== 'playing') return;
+        if (jumpY > 0.05) {
+          // 공중에서 빠르게 내려오면서 숙이기
+          jumpVel = -3.8;
+        }
+        duckTimer = 0.72;
+        sfxDuck();
+        showToast('⬇ 쏙 숙이기!');
+      }
+
+      // 파티클
+      function burst(x, y, color, count = 10) {
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 60 + Math.random() * 140;
+          particles.push({
+            x, y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 40,
+            life: 0.45 + Math.random() * 0.25,
+            maxLife: 0.7,
+            r: 3 + Math.random() * 4,
+            color,
+          });
+        }
+      }
+      function addFloatText(x, y, text, color = '#fff') {
+        floatTexts.push({ x, y, text, color, life: 0.75 });
+      }
+
+      // 원근 투영
+      function getHorizonY() { return height * 0.34; }
+      function getGroundY() { return height * 0.87; }
+      function projectZ(z) {
+        // 비선형 원근: 가까울수록 빠르게 커짐
+        return Math.pow(Math.max(0, z), 1.85);
+      }
+      function laneToX(lane, pz) {
+        const halfRoadTop = width * 0.08;
+        const halfRoadBot = width * 0.43;
+        const halfW = halfRoadTop + (halfRoadBot - halfRoadTop) * pz;
+        const norm = (lane - 1); // -1, 0, +1
+        return width * 0.5 + norm * (halfW * 0.66);
+      }
+      function getPlayerScreenX() {
+        return laneToX(playerX, 1);
+      }
+
+      // 스폰 로직 (항상 최소 1레인 이상 피할 수 있는 안전한 패턴!)
+      function spawnWave() {
+        const r = Math.random();
+        const freeLane = Math.floor(Math.random() * 3);
+
+        // 코인 줄
+        if (r < 0.24) {
+          const count = 4;
+          for (let i = 0; i < count; i++) {
+            objects.push({ type: 'coin', lane: freeLane, z: -i * 0.065, hit: false });
+          }
+          return;
+        }
+
+        // 낮은 통나무 (점프 또는 옆으로!)
+        if (r < 0.48) {
+          objects.push({ type: 'log', lane: freeLane, z: 0, hit: false });
+          objects.push({ type: 'coin', lane: freeLane, z: 0.02, high: true, hit: false });
+          return;
+        }
+
+        // 덩굴 아치 (숙이기 또는 옆으로!)
+        if (r < 0.70) {
+          const lane = Math.floor(Math.random() * 3);
+          objects.push({ type: 'arch', lane, z: 0, hit: false });
+          objects.push({ type: 'coin', lane, z: 0.02, low: true, hit: false });
+          return;
+        }
+
+        // 바위 기둥 1~2개 (빈 레인 1개 보장 + 빈 레인에 코인)
+        const lanes = [0, 1, 2].filter(l => l !== freeLane);
+        if (diff === 'easy' && Math.random() < 0.55) {
+          objects.push({ type: 'rock', lane: lanes[0], z: 0, hit: false });
+        } else {
+          lanes.forEach(l => objects.push({ type: 'rock', lane: l, z: 0, hit: false }));
+        }
+        objects.push({ type: 'coin', lane: freeLane, z: 0, hit: false });
+        objects.push({ type: 'coin', lane: freeLane, z: -0.06, hit: false });
+
+        // 가끔 하트나 무지개 별 보너스!
+        if (Math.random() < 0.12) {
+          const bonusType = (hearts < 3 && Math.random() < 0.55) ? 'heart' : 'star';
+          objects.push({ type: bonusType, lane: freeLane, z: -0.14, hit: false });
+        }
+      }
+
+      // 카메라 모션 인식
+      const procCanvas = document.createElement('canvas');
+      procCanvas.width = 64;
+      procCanvas.height = 48;
+      const procCtx = procCanvas.getContext('2d', { willReadFrequently: true });
+      let prevFrame = null;
+      let camReady = false;
+      let lastMotionLane = 1;
+      let jumpCooldown = 0;
+      let duckCooldown = 0;
+      let baseTopY = 0.42;
+      let calSamples = [];
+
+      async function startCamera() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          camStatus.textContent = '카메라 없음 · 터치 모드';
+          return false;
+        }
+        try {
+          camStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } },
+            audio: false,
+          });
+          camVideo.srcObject = camStream;
+          await camVideo.play();
+          camReady = true;
+          prevFrame = null;
+          camOff.classList.add('hidden');
+          camStatus.textContent = '📷 몸 움직임 인식 중';
+          return true;
+        } catch (err) {
+          camStatus.textContent = '카메라 권한 없음 · 터치 모드';
+          return false;
+        }
+      }
+
+      function stopCamera() {
+        if (camStream) {
+          camStream.getTracks().forEach(t => t.stop());
+          camStream = null;
+        }
+        camReady = false;
+        prevFrame = null;
+        camOff.classList.remove('hidden');
+      }
+
+      function processCamera(dt) {
+        if (!camReady || camVideo.readyState < 2) return;
+        const W = 64, H = 48;
+        // 거울 반전으로 그리기
+        procCtx.save();
+        procCtx.translate(W, 0);
+        procCtx.scale(-1, 1);
+        procCtx.drawImage(camVideo, 0, 0, W, H);
+        procCtx.restore();
+
+        const data = procCtx.getImageData(0, 0, W, H).data;
+        if (!prevFrame) {
+          prevFrame = new Uint8ClampedArray(data.length);
+          prevFrame.set(data);
+          return;
+        }
+
+        const cW = camOverlay.width / dpr;
+        const cH = camOverlay.height / dpr;
+        camCtx.clearRect(0, 0, cW, cH);
+
+        let sumX = 0, sumY = 0, count = 0;
+        let topZone = 0, botZone = 0;
+        const thresh = 28;
+
+        for (let y = 0; y < H; y += 2) {
+          for (let x = 0; x < W; x += 2) {
+            const idx = (y * W + x) * 4;
+            const dR = Math.abs(data[idx] - prevFrame[idx]);
+            const dG = Math.abs(data[idx + 1] - prevFrame[idx + 1]);
+            const dB = Math.abs(data[idx + 2] - prevFrame[idx + 2]);
+            const diffSum = (dR + dG + dB) / 3;
+            if (diffSum > thresh) {
+              sumX += x;
+              sumY += y;
+              count++;
+              if (y < H * 0.34) topZone++;
+              if (y > H * 0.66) botZone++;
+
+              // 작은 반짝이 점 표시
+              if (count % 2 === 0) {
+                camCtx.fillStyle = 'rgba(254, 240, 138, 0.78)';
+                camCtx.fillRect((x / W) * cW, (y / H) * cH, 5, 5);
+              }
+            }
+          }
+        }
+        prevFrame.set(data);
+
+        if (jumpCooldown > 0) jumpCooldown -= dt;
+        if (duckCooldown > 0) duckCooldown -= dt;
+
+        // 카운트다운 중이면 가운데 높이 보정
+        if (state === 'countdown' && count > 18) {
+          calSamples.push((sumY / count) / H);
+          if (calSamples.length > 20) calSamples.shift();
+          baseTopY = calSamples.reduce((a, b) => a + b, 0) / calSamples.length;
+        }
+
+        if (state !== 'playing' || count < 14) return;
+
+        const cx = (sumX / count) / W; // 0..1
+        const cy = (sumY / count) / H; // 0..1
+
+        // 좌/중/우 레인 판정 (중심 포인터 표시)
+        camCtx.beginPath();
+        camCtx.arc(cx * cW, cy * cH, 10, 0, Math.PI * 2);
+        camCtx.fillStyle = 'rgba(249, 115, 22, 0.85)';
+        camCtx.fill();
+        camCtx.lineWidth = 2.5;
+        camCtx.strokeStyle = '#fff';
+        camCtx.stroke();
+
+        // 히스테리시스로 흔들림 방지
+        let lane = lastMotionLane;
+        if (cx < 0.36) lane = 0;
+        else if (cx > 0.64) lane = 2;
+        else if (cx > 0.42 && cx < 0.58) lane = 1;
+        if (lane !== lastMotionLane) {
+          lastMotionLane = lane;
+          setLane(lane);
+        }
+
+        // 점프 감지 (위쪽 움직임이 크거나 평균 위치가 급상승)
+        if (jumpCooldown <= 0 && (topZone > count * 0.40 || cy < Math.max(0.24, baseTopY - 0.14))) {
+          doJump();
+          jumpCooldown = 0.65;
+        } else if (duckCooldown <= 0 && (botZone > count * 0.42 || cy > Math.min(0.78, baseTopY + 0.15))) {
+          doDuck();
+          duckCooldown = 0.65;
+        }
+      }
+
+      // 그리기 함수들
+      function drawSkyAndRoad(theme) {
+        const hy = getHorizonY();
+        // 하늘
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, hy);
+        skyGrad.addColorStop(0, theme.skyTop);
+        skyGrad.addColorStop(1, theme.skyBot);
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, width, hy + 2);
+
+        // 태양
+        ctx.beginPath();
+        ctx.arc(width * 0.82, hy * 0.36, 26, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(254, 240, 138, 0.92)';
+        ctx.fill();
+
+        // 구름
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        const cloudShift = (elapsed * 14) % (width + 120);
+        for (let i = 0; i < 3; i++) {
+          const cx = ((i * 220 - cloudShift) + width + 180) % (width + 160) - 80;
+          const cy = hy * (0.28 + (i % 2) * 0.22);
+          ctx.beginPath();
+          ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+          ctx.arc(cx + 18, cy - 8, 22, 0, Math.PI * 2);
+          ctx.arc(cx + 38, cy, 17, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 먼 언덕
+        ctx.fillStyle = theme.hill;
+        ctx.beginPath();
+        ctx.moveTo(0, hy);
+        ctx.quadraticCurveTo(width * 0.25, hy - 34, width * 0.5, hy - 8);
+        ctx.quadraticCurveTo(width * 0.78, hy - 42, width, hy - 4);
+        ctx.lineTo(width, hy + 4);
+        ctx.lineTo(0, hy + 4);
+        ctx.closePath();
+        ctx.fill();
+
+        // 바닥 잔디
+        ctx.fillStyle = theme.grass;
+        ctx.fillRect(0, hy, width, height - hy);
+
+        // 원근 도로
+        const topHalf = width * 0.08;
+        const botHalf = width * 0.43;
+        ctx.fillStyle = theme.road;
+        ctx.beginPath();
+        ctx.moveTo(width * 0.5 - topHalf, hy);
+        ctx.lineTo(width * 0.5 + topHalf, hy);
+        ctx.lineTo(width * 0.5 + botHalf, height);
+        ctx.lineTo(width * 0.5 - botHalf, height);
+        ctx.closePath();
+        ctx.fill();
+
+        // 도로 테두리
+        ctx.strokeStyle = theme.roadEdge;
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(width * 0.5 - topHalf, hy);
+        ctx.lineTo(width * 0.5 - botHalf, height);
+        ctx.moveTo(width * 0.5 + topHalf, hy);
+        ctx.lineTo(width * 0.5 + botHalf, height);
+        ctx.stroke();
+
+        // 3레인 구분 점선 (움직임)
+        ctx.strokeStyle = theme.laneLine;
+        ctx.lineWidth = 4;
+        for (const div of [-1 / 3, 1 / 3]) {
+          for (let i = 0; i < 10; i++) {
+            const z0 = (i * 0.1 + roadScroll) % 1;
+            const z1 = Math.min(1, z0 + 0.045);
+            const p0 = projectZ(z0);
+            const p1 = projectZ(z1);
+            const y0 = hy + (height - hy) * p0;
+            const y1 = hy + (height - hy) * p1;
+            const hw0 = topHalf + (botHalf - topHalf) * p0;
+            const hw1 = topHalf + (botHalf - topHalf) * p1;
+            ctx.beginPath();
+            ctx.moveTo(width * 0.5 + div * hw0, y0);
+            ctx.lineTo(width * 0.5 + div * hw1, y1);
+            ctx.stroke();
+          }
+        }
+      }
+
+      function drawDecor() {
+        const hy = getHorizonY();
+        const topHalf = width * 0.08;
+        const botHalf = width * 0.43;
+        decorItems.sort((a, b) => a.z - b.z);
+        for (const d of decorItems) {
+          const pz = projectZ(d.z);
+          const y = hy + (height - hy) * pz;
+          const hw = topHalf + (botHalf - topHalf) * pz;
+          const x = width * 0.5 + d.side * (hw + 20 + pz * 60);
+          const scale = 0.25 + pz * 1.1;
+
+          if (d.kind === 'tree') {
+            ctx.fillStyle = '#92400e';
+            ctx.fillRect(x - 5 * scale, y - 24 * scale, 10 * scale, 24 * scale);
+            ctx.fillStyle = d.hue > 0.5 ? '#16a34a' : '#22c55e';
+            ctx.beginPath();
+            ctx.arc(x, y - 34 * scale, 20 * scale, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#4ade80';
+            ctx.beginPath();
+            ctx.arc(x - 6 * scale, y - 40 * scale, 9 * scale, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = Math.max(1.5, 3 * scale);
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x, y - 42 * scale);
+            ctx.stroke();
+            ctx.fillStyle = d.side < 0 ? '#ec4899' : '#f59e0b';
+            ctx.beginPath();
+            ctx.moveTo(x, y - 42 * scale);
+            ctx.lineTo(x + 22 * scale, y - 33 * scale);
+            ctx.lineTo(x, y - 24 * scale);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+      }
+
+      function drawObject(obj) {
+        if (obj.z < 0 || obj.z > 1.08) return;
+        const hy = getHorizonY();
+        const gy = getGroundY();
+        const pz = projectZ(obj.z);
+        const x = laneToX(obj.lane, pz);
+        const y = hy + (gy - hy) * pz;
+        const s = 0.22 + pz * 1.05;
+
+        if (obj.type === 'coin') {
+          const lift = obj.high ? 58 * s : obj.low ? 12 * s : 26 * s;
+          const bob = Math.sin(elapsed * 7 + obj.z * 10) * 4 * s;
+          ctx.save();
+          ctx.translate(x, y - lift + bob);
+          ctx.fillStyle = '#facc15';
+          ctx.strokeStyle = '#ca8a04';
+          ctx.lineWidth = 3 * s;
+          ctx.beginPath();
+          ctx.arc(0, 0, 15 * s, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fef08a';
+          ctx.font = `900 ${Math.max(8, 16 * s)}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('★', 0, 1 * s);
+          ctx.restore();
+          return;
+        }
+
+        if (obj.type === 'heart' || obj.type === 'star') {
+          const bob = Math.sin(elapsed * 8) * 6 * s;
+          ctx.save();
+          ctx.translate(x, y - 32 * s + bob);
+          ctx.font = `${Math.max(12, 34 * s)}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(obj.type === 'heart' ? '💖' : '🌈', 0, 0);
+          ctx.restore();
+          return;
+        }
+
+        if (obj.type === 'log') {
+          // 낮은 통나무 장애물 -> 점프!
+          const w = 78 * s, h = 26 * s;
+          ctx.fillStyle = 'rgba(0,0,0,0.22)';
+          ctx.beginPath();
+          ctx.ellipse(x, y + 3 * s, w * 0.52, 7 * s, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#92400e';
+          ctx.strokeStyle = '#451a03';
+          ctx.lineWidth = 2.5 * s;
+          ctx.beginPath();
+          ctx.roundRect(x - w / 2, y - h, w, h, 9 * s);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#d97706';
+          ctx.beginPath();
+          ctx.ellipse(x + w / 2 - 4 * s, y - h / 2, 6 * s, h * 0.45, 0, 0, Math.PI * 2);
+          ctx.fill();
+          // 작은 화살표 힌트
+          if (obj.z > 0.25 && obj.z < 0.78) {
+            ctx.fillStyle = '#fff';
+            ctx.font = `900 ${Math.max(10, 14 * s)}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.fillText('⬆ 점프', x, y - h - 10 * s);
+          }
+          return;
+        }
+
+        if (obj.type === 'arch') {
+          // 높은 덩굴 아치 -> 숙이기!
+          const w = 86 * s, h = 84 * s;
+          const legW = 10 * s;
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(x - w / 2, y - h, legW, h);
+          ctx.fillRect(x + w / 2 - legW, y - h, legW, h);
+          // 윗부분 나뭇잎 바
+          ctx.fillStyle = '#15803d';
+          ctx.strokeStyle = '#052e16';
+          ctx.lineWidth = 2.5 * s;
+          ctx.beginPath();
+          ctx.roundRect(x - w / 2 - 6 * s, y - h, w + 12 * s, 40 * s, 12 * s);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#4ade80';
+          ctx.beginPath();
+          ctx.arc(x - 18 * s, y - h + 16 * s, 10 * s, 0, Math.PI * 2);
+          ctx.arc(x + 16 * s, y - h + 18 * s, 11 * s, 0, Math.PI * 2);
+          ctx.fill();
+          if (obj.z > 0.25 && obj.z < 0.78) {
+            ctx.fillStyle = '#fff';
+            ctx.font = `900 ${Math.max(10, 14 * s)}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.fillText('⬇ 숙이기', x, y - h - 10 * s);
+          }
+          return;
+        }
+
+        if (obj.type === 'rock') {
+          const w = 74 * s, h = 68 * s;
+          ctx.fillStyle = 'rgba(0,0,0,0.24)';
+          ctx.beginPath();
+          ctx.ellipse(x, y + 4 * s, w * 0.52, 9 * s, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#64748b';
+          ctx.strokeStyle = '#334155';
+          ctx.lineWidth = 3 * s;
+          ctx.beginPath();
+          ctx.moveTo(x - w * 0.48, y);
+          ctx.lineTo(x - w * 0.36, y - h * 0.78);
+          ctx.lineTo(x, y - h);
+          ctx.lineTo(x + w * 0.4, y - h * 0.72);
+          ctx.lineTo(x + w * 0.48, y);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          // 하이라이트
+          ctx.fillStyle = '#94a3b8';
+          ctx.beginPath();
+          ctx.moveTo(x - w * 0.26, y - h * 0.7);
+          ctx.lineTo(x, y - h * 0.9);
+          ctx.lineTo(x + w * 0.14, y - h * 0.52);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      function drawPlayer() {
+        const px = getPlayerScreenX();
+        const gy = getGroundY();
+        const jumpPx = jumpY * 95;
+        const isDuck = duckTimer > 0 && jumpY <= 0.05;
+        const py = gy - jumpPx;
+
+        // 무적 깜빡임
+        if (invulnTimer > 0 && Math.floor(elapsed * 14) % 2 === 0) {
+          ctx.save();
+          ctx.globalAlpha = 0.45;
+        } else {
+          ctx.save();
+        }
+
+        // 바닥 그림자
+        const shadowScale = Math.max(0.45, 1 - jumpY * 0.5);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+        ctx.beginPath();
+        ctx.ellipse(px, gy + 5, 26 * shadowScale, 9 * shadowScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 무지개 부스트 오라
+        if (boostTimer > 0) {
+          ctx.strokeStyle = `hsl(${(elapsed * 320) % 360}, 95%, 60%)`;
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.arc(px, py - 38, 44 + Math.sin(elapsed * 18) * 4, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        ctx.translate(px, py);
+        if (wobble > 0) ctx.rotate(Math.sin(elapsed * 40) * 0.15);
+        if (isDuck) ctx.scale(1.12, 0.62);
+
+        const swing = Math.sin(runCycle) * (jumpY > 0.05 ? 4 : 11);
+
+        // 다리
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 8;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-9, -18);
+        ctx.lineTo(-9 + swing * 0.4, -3 - Math.max(0, -swing * 0.35));
+        ctx.moveTo(9, -18);
+        ctx.lineTo(9 - swing * 0.4, -3 - Math.max(0, swing * 0.35));
+        ctx.stroke();
+
+        // 신발
+        ctx.fillStyle = '#ec4899';
+        ctx.beginPath();
+        ctx.ellipse(-9 + swing * 0.4, -2, 8, 5, 0, 0, Math.PI * 2);
+        ctx.ellipse(9 - swing * 0.4, -2, 8, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 몸통 (노란/핑크 귀여운 모험 망토)
+        ctx.fillStyle = '#f472b6';
+        ctx.strokeStyle = '#be185d';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(-19, -52, 38, 36, 14);
+        ctx.fill();
+        ctx.stroke();
+
+        // 배낭 별 마크
+        ctx.fillStyle = '#fde047';
+        ctx.font = '900 18px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('★', 0, -34);
+
+        // 팔
+        ctx.strokeStyle = '#fbcfe8';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(-18, -42);
+        ctx.lineTo(-27, -28 + swing * 0.5);
+        ctx.moveTo(18, -42);
+        ctx.lineTo(27, -28 - swing * 0.5);
+        ctx.stroke();
+
+        // 머리
+        ctx.fillStyle = '#ffe4c4';
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, -68, 20, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 갈색 머리 + 리본
+        ctx.fillStyle = '#451a03';
+        ctx.beginPath();
+        ctx.arc(0, -72, 20, Math.PI * 0.95, Math.PI * 2.05);
+        ctx.fill();
+        // 포니테일
+        ctx.beginPath();
+        ctx.ellipse(-18, -70 + Math.sin(runCycle * 2) * 3, 9, 13, 0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(10, -86, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(-2, -88, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 눈 & 미소
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(-6, -65, 2.6, 0, Math.PI * 2);
+        ctx.arc(6, -65, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(244, 114, 182, 0.55)';
+        ctx.beginPath();
+        ctx.arc(-11, -60, 3.5, 0, Math.PI * 2);
+        ctx.arc(11, -60, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, -61, 4.5, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      // 메인 루프
+      let lastTs = performance.now();
+      function loop(ts) {
+        const dt = Math.min(0.05, (ts - lastTs) / 1000);
+        lastTs = ts;
+        elapsed += dt;
+
+        if (useCam) processCamera(dt);
+
+        if (toastTimer > 0) {
+          toastTimer -= dt;
+          if (toastTimer <= 0) actionToast.classList.remove('show');
+        }
+
+        if (state === 'playing') {
+          const cfg = DIFF_CFG[diff];
+          const boostMult = boostTimer > 0 ? 1.38 : 1;
+          speed = Math.min(cfg.maxSpeed, cfg.baseSpeed + dist * 0.00075) * boostMult;
+          roadScroll = (roadScroll + dt * speed * 1.45) % 1;
+          dist += dt * speed * 18;
+          score += dt * speed * 25;
+          runCycle += dt * (11 + speed * 8);
+
+          // 부드러운 레인 이동
+          playerX += (targetLane - playerX) * Math.min(1, dt * 13);
+
+          // 점프 물리
+          if (jumpY > 0 || jumpVel > 0) {
+            jumpY += jumpVel * dt;
+            jumpVel -= 7.2 * dt;
+            if (jumpY <= 0) {
+              jumpY = 0;
+              jumpVel = 0;
+            }
+          }
+          if (duckTimer > 0) duckTimer -= dt;
+          if (invulnTimer > 0) invulnTimer -= dt;
+          if (boostTimer > 0) boostTimer -= dt;
+          if (wobble > 0) wobble -= dt;
+
+          // 장식 이동
+          for (const d of decorItems) {
+            d.z += dt * speed * 0.92;
+            if (d.z > 1.08) d.z -= 1.08;
+          }
+
+          // 스폰
+          spawnCooldown -= dt;
+          if (spawnCooldown <= 0) {
+            spawnWave();
+            spawnCooldown = Math.max(0.68, cfg.spawnGap - dist * 0.0008);
+          }
+
+          // 오브젝트 업데이트 & 충돌
+          const isDuck = duckTimer > 0 && jumpY <= 0.05;
+          const gy = getGroundY();
+          for (const obj of objects) {
+            obj.z += dt * speed * 0.92;
+            if (obj.hit) continue;
+
+            if (obj.z >= 0.91 && obj.z <= 1.04) {
+              const sameLane = Math.abs(playerX - obj.lane) < 0.44;
+              if (!sameLane) continue;
+
+              const sx = laneToX(obj.lane, 1);
+              if (obj.type === 'coin') {
+                obj.hit = true;
+                coins++;
+                score += 50;
+                sfxCoin();
+                burst(sx, gy - (obj.high ? 80 : 35), '#facc15', 8);
+                addFloatText(sx, gy - 65, '+50', '#ca8a04');
+              } else if (obj.type === 'heart') {
+                obj.hit = true;
+                hearts = Math.min(3, hearts + 1);
+                score += 100;
+                sfxBoost();
+                burst(sx, gy - 45, '#ec4899', 14);
+                addFloatText(sx, gy - 75, '하트 +1!', '#db2777');
+              } else if (obj.type === 'star') {
+                obj.hit = true;
+                boostTimer = 5.0;
+                invulnTimer = 5.0;
+                score += 150;
+                sfxBoost();
+                burst(sx, gy - 50, '#38bdf8', 18);
+                addFloatText(sx, gy - 80, '무지개 질주!', '#0284c7');
+              } else if (obj.type === 'log') {
+                if (jumpY > 0.25) continue; // 점프로 회피 성공!
+                handleHit(obj, sx, gy);
+              } else if (obj.type === 'arch') {
+                if (isDuck) continue; // 숙이기로 회피 성공!
+                handleHit(obj, sx, gy);
+              } else if (obj.type === 'rock') {
+                handleHit(obj, sx, gy);
+              }
+            }
+          }
+          objects = objects.filter(o => !o.hit && o.z < 1.12);
+          updateHUD();
+        } else {
+          // 메뉴 화면에서도 살아있는 배경
+          roadScroll = (roadScroll + dt * 0.25) % 1;
+          runCycle += dt * 7;
+        }
+
+        // 파티클 업데이트
+        for (const p of particles) {
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 320 * dt;
+          p.life -= dt;
+        }
+        particles = particles.filter(p => p.life > 0);
+        for (const f of floatTexts) {
+          f.y -= 48 * dt;
+          f.life -= dt;
+        }
+        floatTexts = floatTexts.filter(f => f.life > 0);
+
+        // 렌더
+        const theme = getTheme(dist);
+        drawSkyAndRoad(theme);
+        drawDecor();
+
+        const sorted = objects.slice().sort((a, b) => a.z - b.z);
+        for (const obj of sorted) drawObject(obj);
+        drawPlayer();
+
+        // 파티클 렌더
+        for (const p of particles) {
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        for (const f of floatTexts) {
+          ctx.globalAlpha = Math.max(0, f.life / 0.75);
+          ctx.font = '900 18px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#fff';
+          ctx.fillText(f.text, f.x, f.y + 2);
+          ctx.fillStyle = f.color;
+          ctx.fillText(f.text, f.x, f.y);
+        }
+        ctx.globalAlpha = 1;
+
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+
+      function handleHit(obj, sx, gy) {
+        obj.hit = true;
+        if (boostTimer > 0) {
+          score += 30;
+          burst(sx, gy - 40, '#fde047', 12);
+          return;
+        }
+        if (invulnTimer > 0) return;
+        hearts--;
+        invulnTimer = 1.6;
+        wobble = 0.5;
+        sfxHit();
+        burst(sx, gy - 40, '#ef4444', 16);
+        addFloatText(sx, gy - 72, '앗! 조심!', '#dc2626');
+        showToast('앗! 하트가 1개 줄었어요');
+        updateHUD();
+        if (hearts <= 0) finishGame();
+      }
+
+      function finishGame() {
+        state = 'over';
+        sfxOver();
+        stopBtn.style.display = 'none';
+        const finalScore = Math.floor(score);
+        const finalDist = Math.floor(dist);
+        const isBest = finalScore > (bestData.score || 0);
+        if (isBest) {
+          bestData = { score: finalScore, dist: finalDist };
+          try { localStorage.setItem(BEST_KEY, JSON.stringify(bestData)); } catch (e) {}
+          updateBestText();
+        }
+        endTitle.textContent = isBest ? '🏆 최고 기록 달성!' : '🎉 멋진 모험이었어요!';
+        endBestLine.textContent = `최고 기록: ${bestData.score.toLocaleString()}점 (${bestData.dist || 0}m)`;
+        resScore.textContent = finalScore.toLocaleString();
+        resDist.textContent = `${finalDist}m`;
+        resCoin.textContent = coins;
+        endOverlay.classList.remove('hidden');
+        if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+      }
+
+      async function beginGame(withCam) {
+        ensureAudio();
+        useCam = withCam;
+        startOverlay.classList.add('hidden');
+        endOverlay.classList.add('hidden');
+        if (withCam) {
+          const ok = await startCamera();
+          useCam = ok;
+        } else {
+          stopCamera();
+          camStatus.textContent = '터치 · 키보드 모드';
+        }
+
+        // 리셋
+        score = 0;
+        dist = 0;
+        coins = 0;
+        hearts = 3;
+        targetLane = 1;
+        playerX = 1;
+        jumpY = 0;
+        jumpVel = 0;
+        duckTimer = 0;
+        invulnTimer = 0;
+        boostTimer = 0;
+        objects = [];
+        particles = [];
+        floatTexts = [];
+        spawnCooldown = 0.7;
+        lastMotionLane = 1;
+        calSamples = [];
+        updateHUD();
+        stopBtn.style.display = 'inline-flex';
+
+        if ('wakeLock' in navigator) {
+          navigator.wakeLock.request('screen').then(wl => { wakeLock = wl; }).catch(() => {});
+        }
+
+        // 카운트다운
+        state = 'countdown';
+        countdownEl.classList.add('show');
+        countdownHint.textContent = useCam ? '가운데 서서 몸 위치를 맞춰요!' : '좌우·점프·숙이기 버튼 준비!';
+        let n = 3;
+        countdownNum.textContent = n;
+        tone(523, 0.12, 'triangle', 0.1);
+        const timer = setInterval(() => {
+          n--;
+          if (n > 0) {
+            countdownNum.textContent = n;
+            tone(523, 0.12, 'triangle', 0.1);
+          } else {
+            clearInterval(timer);
+            countdownEl.classList.remove('show');
+            state = 'playing';
+            tone(784, 0.22, 'triangle', 0.14);
+            showToast('출발! ⭐');
+          }
+        }, 720);
+      }
+
+      // 이벤트 바인딩
+      document.getElementById('startCamBtn').addEventListener('click', () => beginGame(true));
+      document.getElementById('startTouchBtn').addEventListener('click', () => beginGame(false));
+      document.getElementById('retryBtn').addEventListener('click', () => beginGame(useCam));
+      document.getElementById('backStartBtn').addEventListener('click', () => {
+        endOverlay.classList.add('hidden');
+        startOverlay.classList.remove('hidden');
+        state = 'menu';
+      });
+      stopBtn.addEventListener('click', () => {
+        state = 'menu';
+        stopBtn.style.display = 'none';
+        countdownEl.classList.remove('show');
+        startOverlay.classList.remove('hidden');
+      });
+      soundBtn.addEventListener('click', () => {
+        soundOn = !soundOn;
+        soundBtn.textContent = soundOn ? '🔊' : '🔇';
+      });
+
+      // 버튼 조작
+      document.getElementById('btnLeft').addEventListener('pointerdown', (e) => { e.preventDefault(); moveLane(-1); });
+      document.getElementById('btnRight').addEventListener('pointerdown', (e) => { e.preventDefault(); moveLane(1); });
+      document.getElementById('btnJump').addEventListener('pointerdown', (e) => { e.preventDefault(); doJump(); });
+      document.getElementById('btnDuck').addEventListener('pointerdown', (e) => { e.preventDefault(); doDuck(); });
+
+      // 카메라 켜진 상태 보조 터치
+      document.getElementById('tapLeft').addEventListener('pointerdown', () => moveLane(-1));
+      document.getElementById('tapRight').addEventListener('pointerdown', () => moveLane(1));
+      document.getElementById('tapCenter').addEventListener('pointerdown', () => doJump());
+
+      // 키보드 조작
+      window.addEventListener('keydown', (e) => {
+        if (state !== 'playing') return;
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') moveLane(-1);
+        else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') moveLane(1);
+        else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') { e.preventDefault(); doJump(); }
+        else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { e.preventDefault(); doDuck(); }
+      });
+
+      // 스와이프 조작 (상단 캔버스)
+      let touchStart = null;
+      canvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        }
+      }, { passive: true });
+      canvas.addEventListener('touchend', (e) => {
+        if (!touchStart || !e.changedTouches.length) return;
+        const dx = e.changedTouches[0].clientX - touchStart.x;
+        const dy = e.changedTouches[0].clientY - touchStart.y;
+        touchStart = null;
+        if (Math.hypot(dx, dy) < 24) return;
+        if (Math.abs(dx) > Math.abs(dy)) moveLane(dx > 0 ? 1 : -1);
+        else if (dy < 0) doJump();
+        else doDuck();
+      }, { passive: true });
+
+      updateHUD();
+    })();
+  </script>
+</body>
+</html>
